@@ -1,0 +1,419 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>文本库系统</title>
+
+    <style>
+
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: #f5f7fa;
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            margin-bottom: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+            box-sizing: border-box;
+        }
+
+        textarea {
+            height: 100px;
+        }
+
+        button {
+            margin-top: 15px;
+            padding: 9px 18px;
+            border: none;
+            background: #2d8cf0;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        pre {
+            background: #f0f0f0;
+            padding: 15px;
+            white-space: pre-wrap;
+            border-radius: 6px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>文本库系统</h1>
+
+    <div class="card">
+
+        <h2>一、手工输入文本</h2>
+
+        <label>摘要</label>
+        <input id="summary" placeholder="请输入摘要">
+
+        <label>正文</label>
+        <textarea id="content" placeholder="请输入正文"></textarea>
+
+        <label>关键词</label>
+        <input id="keywords" placeholder="例如：人工智能,操作系统">
+
+        <label>来源</label>
+        <input id="source" value="手工输入">
+
+        <button onclick="addText()">保存手工文本</button>
+
+    </div>
+
+    <div class="card">
+
+        <h2>二、上载文件</h2>
+
+        <p>
+            支持 txt、pdf、docx 文件。
+        </p>
+
+        <label>选择文件</label>
+
+        <input type="file" id="file">
+
+        <label>关键词</label>
+
+        <input id="fileKeywords" placeholder="例如：实验,课程设计">
+
+        <button onclick="uploadFile()">
+            上传并保存
+        </button>
+
+    </div>
+
+    <div class="card">
+
+        <h2>三、超链接爬取</h2>
+
+        <label>网页 URL</label>
+
+        <input id="url"
+               placeholder="例如：https://www.whu.edu.cn/">
+
+        <label>关键词</label>
+
+        <input id="urlKeywords"
+               placeholder="例如：武汉大学">
+
+        <button onclick="crawlUrl()">
+            爬取并保存
+        </button>
+
+    </div>
+
+    <div class="card">
+
+        <h2>四、查看与搜索</h2>
+
+        <label>关键词</label>
+
+        <input id="searchKeyword"
+               placeholder="请输入关键词">
+
+        <button onclick="searchText()">
+            搜索文本库
+        </button>
+
+        <button onclick="listTexts()">
+            查看全部文本
+        </button>
+
+    </div>
+
+    <div class="card">
+
+        <h2>五、结果显示</h2>
+
+        <div id="result">
+    操作结果显示在这里。
+</div>
+
+    </div>
+
+</div>
+
+<script>
+    function highlightKeyword(text, keyword) {
+
+    if (!text) {
+        return "";
+    }
+
+    if (!keyword) {
+        return text;
+    }
+
+    const regex = new RegExp(keyword, "gi");
+
+    return text.replace(
+        regex,
+        match =>
+        `<span style="color:red;font-weight:bold;">${match}</span>`
+    );
+}
+
+    function showResult(data, keyword = "") {
+    const resultBox = document.getElementById("result");
+
+    if (Array.isArray(data)) {
+        if (data.length === 0) {
+            resultBox.innerHTML = "<p>没有找到相关内容。</p>";
+            return;
+        }
+
+        let html = "";
+
+        data.forEach(item => {
+    html += `
+        <div style="background:white; padding:15px; margin-bottom:15px; border-radius:8px; border:1px solid #ddd;">
+            <h3>${highlightKeyword(item.summary || "无摘要", keyword)}</h3>
+            <p><b>ID：</b>${item.id}</p>
+            <p><b>关键词：</b>${highlightKeyword(item.keywords || "无", keyword)}</p>
+            <p><b>来源：</b>${item.source || "无"}</p>
+            <p><b>图片路径：</b>${item.image_paths || "无图片"}</p>
+            <p>
+                <b>正文：</b>
+                <span id="content-short-${item.id}">
+                    ${highlightKeyword((item.content || "").substring(0, 300), keyword)}...
+                </span>
+                <span id="content-full-${item.id}" style="display:none;">
+                    ${highlightKeyword(item.content || "", keyword)}
+                </span>
+            </p>
+
+            <button id="btn-${item.id}"
+                    onclick="toggleContent('${item.id}')"
+                    style="background:#27ae60;">
+                展开正文
+            </button>
+
+            <button onclick="deleteText('${item.id}')"
+                    style="background:#e74c3c;">
+                删除
+            </button>
+        </div>
+    `;
+});
+
+        resultBox.innerHTML = html;
+    } else {
+        resultBox.innerHTML = `
+            <p style="color:green; font-weight:bold;">
+                ${data.message || "操作成功"}
+            </p>
+            <p><b>ID：</b>${data.id || ""}</p>
+            <p><b>来源：</b>${data.source || data.filename || ""}</p>
+        `;
+    }
+}
+
+
+    function toggleContent(id) {
+
+    const shortContent =
+        document.getElementById(`content-short-${id}`);
+
+    const fullContent =
+        document.getElementById(`content-full-${id}`);
+
+    const btn =
+        document.getElementById(`btn-${id}`);
+
+    if (fullContent.style.display === "none") {
+
+        shortContent.style.display = "none";
+
+        fullContent.style.display = "inline";
+
+        btn.textContent = "收起正文";
+
+    } else {
+
+        shortContent.style.display = "inline";
+
+        fullContent.style.display = "none";
+
+        btn.textContent = "展开正文";
+    }
+}
+
+    async function deleteText(id) {
+    if (!confirm("确定要删除这条文本吗？")) {
+        return;
+    }
+
+    const response = await fetch(`/delete/${id}`, {
+        method: "DELETE"
+    });
+
+    const result = await response.json();
+
+    alert("删除成功！");
+
+    showResult(result);
+}
+
+    async function addText() {
+
+        const data = {
+
+            summary:
+                document.getElementById("summary").value,
+
+            content:
+                document.getElementById("content").value,
+
+            keywords:
+                document.getElementById("keywords").value,
+
+            source:
+                document.getElementById("source").value
+        };
+
+        const response = await fetch("/texts", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+showResult(result);
+
+alert("文本保存成功！");
+    }
+
+    async function uploadFile() {
+
+        const fileInput =
+            document.getElementById("file");
+
+        const keywords =
+            document.getElementById("fileKeywords").value;
+
+        if (fileInput.files.length === 0) {
+
+            showResult({
+                error: "请先选择文件"
+            });
+
+            return;
+        }
+
+        const formData = new FormData();
+
+        formData.append(
+            "file",
+            fileInput.files[0]
+        );
+
+        formData.append(
+            "keywords",
+            keywords
+        );
+
+        const response = await fetch("/upload", {
+
+            method: "POST",
+
+            body: formData
+        });
+
+        const result = await response.json();
+
+showResult(result);
+
+alert("文件上传并保存成功！");
+    }
+
+    async function crawlUrl() {
+
+        const url =
+            document.getElementById("url").value;
+
+        const keywords =
+            document.getElementById("urlKeywords").value;
+
+        const response = await fetch(
+
+            `/crawl?url=${encodeURIComponent(url)}&keywords=${encodeURIComponent(keywords)}`,
+
+            {
+                method: "POST"
+            }
+        );
+
+        const result = await response.json();
+
+showResult(result);
+
+alert("网页内容爬取并保存成功！");
+    }
+
+    async function searchText() {
+
+        const keyword =
+            document.getElementById("searchKeyword").value;
+
+        const response = await fetch(
+
+            `/search?keyword=${encodeURIComponent(keyword)}`
+        );
+
+        const data = await response.json();
+
+        showResult(data, keyword);
+    }
+
+    async function listTexts() {
+
+        const response = await fetch("/texts");
+
+        showResult(await response.json());
+    }
+
+</script>
+
+</body>
+</html>
+

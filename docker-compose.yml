@@ -1,0 +1,23 @@
+services:
+  db:
+    image: enmotech/opengauss:latest
+    container_name: opengauss-textlib-compose
+    privileged: true
+    environment:
+      GS_PASSWORD: Gauss@123
+    ports:
+      - "5433:5432"
+
+  backend:
+    build: .
+    container_name: textlib-backend
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: omm
+      DB_USER: gaussdb
+      DB_PASSWORD: Gauss@123
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
